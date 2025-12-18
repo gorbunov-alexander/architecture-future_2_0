@@ -1,0 +1,65 @@
+@startuml
+skinparam monochrome true
+skinparam rectangle {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam database {
+  BackgroundColor White
+  BorderColor Black
+}
+
+title "Будущее 2.0"
+
+actor Patient
+actor BankCustomer 
+actor PharmaPartner
+actor DeviceVendor
+actor Regulator
+
+
+rectangle "Клинический" as P_Clinic
+rectangle "Финтех-домен" as P_Fintech
+rectangle "Операционный домен" as P_Operations
+rectangle "HR-домен" as P_HR
+rectangle "Инвентарь и партнёры" as P_Inventory
+rectangle "AI-домен" as P_AI
+rectangle "Корпоративный домен\n(Консолидированная отчётность)" as P_CorpFin
+
+rectangle "Интеграционный слой\n(ESB / Streaming)" as P_Integration
+
+database "Data Platform\nRaw / Curated" as D_DataPlatform
+rectangle "Портал «Витрина данных»\n+ BI" as P_Portal
+
+Patient --> P_Clinic : Запись, лечение, медкарта
+BankCustomer --> P_Fintech : Банковские операции, заявки
+
+Regulator --> P_Portal : Запрос регуляторной\nотчётности
+P_Portal --> Regulator : Отчёты и выгрузки
+
+P_Clinic --> P_Integration : Операционные события\n(без содержимого медкарт)
+P_Fintech --> P_Integration : Транзакции, кредиты,\nсчета, продукты
+P_Operations --> P_Integration : Загрузка ресурсов,\nслоты, визиты
+P_HR --> P_Integration : Данные по персоналу,\nставки, графики
+P_Inventory --> P_Integration : Остатки, заказы,\nпоставки, телеметрия
+P_CorpFin --> P_Integration : Проводки, агрегаты\nпо видам бизнеса
+
+PharmaPartner --> P_Inventory : Данные по поставкам,\nконтрактам
+DeviceVendor --> P_Inventory : Телеметрия и статусы\nоборудования
+
+P_Integration --> D_DataPlatform : Потоки данных\n(Events/Batch) в Raw
+
+D_DataPlatform --> D_DataPlatform : ETL/ELT:\nдоменные витрины
+
+D_DataPlatform --> P_Portal : Доменные витрины\n(финансы, операции, HR,\nинвентарь, AI-метрики)
+P_Portal --> D_DataPlatform : Фильтры, параметры\nзапросов (KPI, отчёты)
+
+P_Clinic --> P_AI : Обезличенные медданные\n(диагнозы, процедуры,\nрезультаты) для обучения
+P_AI --> P_Clinic : Рекомендации/решения\nпо конкретным случаям\n(через EHR API)
+
+P_AI --> P_Integration : Метрики моделей,\nusage, качество
+
+
+P_Fintech --> P_CorpFin : Агрегированные\nфинпоказатели
+
+@enduml

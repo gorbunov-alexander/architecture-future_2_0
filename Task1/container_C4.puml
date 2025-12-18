@@ -1,0 +1,57 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title "Будущее 2.0 — Целевая архитектура 1 год"
+
+Person(exec, "Руководство и финдирекция", "Управленческая и финансовая отчётность")
+Person(domainUser, "Бизнес-пользователи доменов", "Мед, финтех, HR, инвентарь и др.")
+
+System_Boundary(future20, "Платформа данных и аналитики «Будущее 2.0»") {
+
+  Container(dataPortal, "Портал «Витрина данных»", "Web SPA", "Портал самообслуживания по доменным витринам и отчётам. Без медкарт и историй болезней.")
+
+  Container(dataAccessApi, "Data Access API", "Golang/Java, REST/GraphQL", "Единый API-доступ к доменным витринам и KPI. Авторизация, маскирование, аудит.")
+
+  Container(biPlatform, "BI-платформа", "Power BI / др. BI", "Визуализация отчётов и дашбордов, self-service для продвинутых пользователей.")
+
+  Container_Boundary(dataPlatform, "Modern Data Platform (Cloud)") {
+
+    Container(rawStorage, "Raw Data Lake", "Объектное хранилище",   "Сырой слой данных из доменов (мед-агрегаты, финтех, HR, инвентарь, партнёры).")
+
+    Container(curatedLayer, "Доменные витрины (Gold)", "DWH/Lakehouse",   "Доменные витрины: финансы, операции клиник (без PHI), HR, инвентарь, корпоративные KPI.")
+
+    Container(dwhEngine, "Аналитический DWH", "Cloud DWH (Synapse/Snowflake/BigQuery/…)",   "Основной движок для аналитики и self-service запросов к витринам.")
+  }
+
+  Container(eventBus, "Интеграционная шина / стриминг", "Kafka/ESB", "Сбор доменных событий и данных из операционных систем и партнёров для загрузки в платформу данных.")
+
+  Container(medSystem, "Медицинская система (EHR)", "Med App + DB", "Медкарты, истории болезней, результаты исследований. В аналитику идут только агрегированные и анонимизированные данные.")
+
+  Container(finCore, "Финтех core-сервисы", "Golang/Java + DB", "Счета, транзакции, кредиты, скоринг. Основной источник финансовых витрин.")
+
+  Container(invSystem, "Инвентарь/Фарма", "Inventory/ERP + DB", "Инвентарь медикаментов и расходных материалов, данные для витрин по запасам и закупкам.")
+
+  Container(corpFin, "Корпоративная фин. система", "ERP/GL + DB", "Корпоративная финансовая отчётность и управленческий учёт.")
+
+  Container(legacyDwh, "Legacy DWH", "SQL Server 2008", "Исторические данные и отдельные легаси-отчёты. Используется как источник миграции и временный fallback.")
+}
+
+Rel(exec, dataPortal, "Получают управленческую и фин. отчётность", "HTTPS")
+Rel(domainUser, dataPortal, "Работают с доменными витринами и отчётами (self-service)", "HTTPS")
+
+Rel(dataPortal, dataAccessApi, "Запрашивает витрины и KPI", "HTTPS/REST/GraphQL")
+Rel(dataPortal, biPlatform, "Встраивает дашборды и отчёты", "HTTPS")
+Rel(biPlatform, dwhEngine, "Читает доменные модели/витрины", "DirectQuery/Import")
+Rel(dataAccessApi, dwhEngine, "Выполняет аналитические запросы к витринам", "SQL")
+
+Rel(eventBus, rawStorage, "Передаёт события и выгрузки из доменов", "Events/Batch")
+Rel(legacyDwh, rawStorage, "Миграция исторических данных", "Batch Export")
+Rel(rawStorage, curatedLayer, "Формирует очищенные доменные витрины", "ETL/ELT")
+Rel(curatedLayer, dwhEngine, "Хранение и доступ к витринам", "SQL/Columnar")
+
+Rel(medSystem, eventBus, "Публикует агрегированные и анонимизированные данные (без медкарт)", "Events/Batch")
+Rel(finCore, eventBus, "Публикует фин.события и данные по продуктам", "Events/Batch")
+Rel(invSystem, eventBus, "Публикует данные по остаткам и поставкам", "Events/Batch")
+Rel(corpFin, eventBus, "Публикует агрегаты и проводки для отчётности", "Events/Batch")
+
+@enduml
